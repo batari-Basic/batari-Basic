@@ -1,111 +1,39 @@
-// Provided under the GPL v2 license. See the included LICENSE.txt for details.
+/**
+ * bAtari-Basic
+ * Copyright (c) 2021
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ */
+
+/**
+ * statements.c
+ */
 
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include <stdarg.h>
 #include "statements.h"
 #include "keywords.h"
 
 int includesfile_already_done = 0;
 int decimal = 0;
 
-int condpart = 0;
-int last_bank = 0;              // last bank when bs is enabled (0 for 2k/4k)
-int bank = 1;                   // current bank: 1 or 2 for 8k
-int bs = 0;                     // bankswtiching type; 0=none
-int ongosub = 0;
-int superchip = 0;
-int optimization = 0;
-int smartbranching = 0;
-int line = 0;
-int numfixpoint44 = 0;
-int numfixpoint88 = 0;
-int ROMpf = 0;
-int ors = 0;
-int numjsrs = 0;
-int numfors = 0;
-int numthens = 0;
-int numelses = 0;
-int numredefvars = 0;
-int numconstants = 0;
-int branchtargetnumber = 0;
-int doingfunction = 0;
-int sprite_index = 0;
-int multisprite = 0;
-int lifekernel = 0;
-int playfield_number = 0;
-int extra = 0;
-int extralabel = 0;
-int extraactive = 0;
-int macroactive = 0;
-int kernel_options = 0;
-int pfcolorindexsave = 0;
-int pfcolornumber = 0;
-int isPXE = 0;
-
-int pfdata[100][256];
-char sprite_data[5000][50];
-int playfield_index[50];
-char includespath[500];
-char redefined_variables[500][100];
-char constants[MAXCONSTANTS][100];
-char forvar[50][50];
-char forlabel[50][50];
-char forstep[50][50];
-char forend[50][50];
-char fixpoint44[2][50][50];
-char fixpoint88[2][50][50];
-char user_includes[1000];
-char Areg[50];
-
 void currdir_foundmsg(char *foundfile)
 {
     fprintf(stderr, "User-defined %s found in the current directory\n", foundfile);
-}
-
-void assertminimumargs (char **statement, char *commandname, int argcount)
-{
-    // statement index: 1=command, 2=arg1, 3=arg2, ...
-
-    int t; 
-
-    for (t = 2; t < argcount + 2; t++)
-    {
-        if ((statement[t] == NULL) || (statement[t][0] == 0)
-            || (statement[t][0] == '\n') || (statement[t][0] == '\r') || (statement[t][0] == ':'))
-        {
-            t = 0;
-            break;
-        }
-
-    }
-
-    if (t < (argcount + 2))
-    {
-        prerror ("command %s doesn't contain %d arguments", commandname, argcount);
-    }
-}
-
-int strictatoi (char *numstring)
-{
-    if (numstring[0] == '\0')
-    {
-        prwarn ("bad non-variable value");
-        return (-1);
-    }
-    //check if its a plain decimal argument...
-    if (numstring[0] == '-')
-        return (256 - atoi (numstring + 1));
-    if ((numstring[0] >= '0') && (numstring[0] <= '9'))
-        return (atoi (numstring));
-    if ((numstring[0] == '$') && (numstring[1] != '\0'))
-        return ((int) strtol (numstring + 1, NULL, 16));
-    if ((numstring[0] == '%') && (numstring[1] != '\0'))
-        return ((int) strtol (numstring + 1, NULL, 2));
-    prwarn ("bad non-variable value");
-    return (-1);
 }
 
 void doreboot()
@@ -138,11 +66,7 @@ void pfclear(char **statement)
     {
 	printf("	lda #<C_function\n");
 	printf("	sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #>C_function\n");
-	} else {
-		printf("	lda #(>C_function) & $0F\n");
-	}
+	printf("	lda #(>C_function) & $0F\n");
 	printf("	sta DF0HI\n");
 	printf("	ldx #28\n");
 	printf("	stx DF0WRITE\n");
@@ -242,11 +166,7 @@ void do_stack(char **statement)
     if (isimmed(statement[2])) {
     	printf("	lda #<(STACKbegin+%s)\n", statement[2]);
     	printf("	STA DF7LOW\n");
-		if(isPXE) {
-    		printf("	lda #(>(STACKbegin+%s))\n", statement[2]);
-		} else {
-    		printf("	lda #(>(STACKbegin+%s)) & $0F\n", statement[2]);
-		}
+    	printf("	lda #(>(STACKbegin+%s)) & $0F\n", statement[2]);
     	printf("	STA DF7HI\n");
     } else {
         printf("LDA #<STACKbegin\n");
@@ -271,20 +191,11 @@ void bkcolors(char **statement)
 	removeCR(label);
 	printf("	LDA #<BKCOLS\n");
 	printf("	STA DF0LOW\n");
-	if(isPXE) {
-		printf("	LDA #(>BKCOLS)\n");
-	} else {
-		printf("	LDA #(>BKCOLS) & $0F\n");
-	}
+	printf("	LDA #(>BKCOLS) & $0F\n");
 	printf("	STA DF0HI\n");
 	printf("	LDA #<%s\n", label);
 	printf("	STA PARAMETER\n");
-	if(isPXE) {
-		printf("	LDA #>%s\n", label);	// DPC+
-	} else {
-		printf("	LDA #((>%s) & $0f) | (((>%s) / 2) & $70)\n", label, label);	// DPC+
-	}
-	
+	printf("	LDA #((>%s) & $0f) | (((>%s) / 2) & $70)\n", label, label);	// DPC+
 	printf("	STA PARAMETER\n");
 	printf("	LDA #0\n");
 	printf("	STA PARAMETER\n");
@@ -394,7 +305,7 @@ void playfieldcolorandheight(char **statement)
 	    prerror("PFheights kernel option not set");
 	    exit(1);
 	}
-	else			//pf color and heights enabled 
+	else			//pf color and heights enabled
 	{
 	    sprintf(sprite_data[sprite_index++], " ifconst pfres\n");
 	    sprintf(sprite_data[sprite_index++], " if (<*) > (254-pfres)\n");
@@ -442,19 +353,11 @@ void playfieldcolorandheight(char **statement)
 	    removeCR(label);
 	    printf("	LDA #<PFCOLS\n");
 	    printf("	STA DF0LOW\n");
-		if(isPXE) {
-			printf("	LDA #(>PFCOLS)\n");
-		} else {
-			printf("	LDA #(>PFCOLS) & $0F\n");
-		}	    
+	    printf("	LDA #(>PFCOLS) & $0F\n");
 	    printf("	STA DF0HI\n");
 	    printf("	LDA #<%s\n", label);
 	    printf("	STA PARAMETER\n");
-		if(isPXE) {
-		    printf("	LDA #>%s\n", label);	// DPC+
-		} else {
-			printf("	LDA #((>%s) & $0f) | (((>%s) / 2) & $70)\n", label, label);	// DPC+
-		}
+	    printf("	LDA #((>%s) & $0f) | (((>%s) / 2) & $70)\n", label, label);	// DPC+
 	    printf("	STA PARAMETER\n");
 	    printf("	LDA #0\n");
 	    printf("	STA PARAMETER\n");
@@ -477,7 +380,7 @@ void playfieldcolorandheight(char **statement)
 	    }
 	    if (l > 255)
 		prerror("Error: too much data in pfcolor declaration\n");
-	    printf("	LDA #%d\n", l & 0xff);
+	    printf("	LDA #%d\n", l);
 	    printf("	STA PARAMETER\n");
 	    printf("	LDA #1\n");
 	    printf("	STA CALLFUNCTION\n");
@@ -631,7 +534,7 @@ void jsrbank1(char *location)
 // bankswitched jsr to bank 1
 // determines whether to use the standard jsr (for 2k/4k or bankswitched stuff in current bank)
 // or to switch banks before calling the routine
-    if ((!bs) || (bank == 1) || isPXE)
+    if ((!bs) || (bank == 1))
     {
 	printf(" jsr %s\n", location);
 	return;
@@ -672,19 +575,19 @@ void playfield(char **statement)
     char zero = '.';
     char one = 'X';
     int i, j, k, l = 0;
-    char data[300];
-    char pframdata[256][200];
+    char data[200];
+    char pframdata[255][200];
     if ((unsigned char) statement[2][0] > (unsigned char) 0x20)
 	zero = statement[2][0];
     if ((unsigned char) statement[3][0] > (unsigned char) 0x20)
 	one = statement[3][0];
 
 // read data until we get an end
-// stored in global var and output at end of code  
+// stored in global var and output at end of code
 
     while (1)
     {
-	if ((!fgets(data, sizeof(data), stdin)) || ((data[0] != zero) && (data[0] != one) && (data[0] != 'e')))
+	if ((!fgets(data, 100, stdin)) || ((data[0] != zero) && (data[0] != one) && (data[0] != 'e')))
 	{
 	    prerror("Error: Missing \"end\" keyword at end of playfield declaration\n");
 	    exit(1);
@@ -799,61 +702,23 @@ void playfield(char **statement)
     }
     else			// RAM pf in DPC+
     {
-		int bytesPerLine = 4;
-		if(isPXE){
-			k = 0;
-			for ( j = 0; j < 15*8; j++)
-			{
-				if(pframdata[0][j] != zero && pframdata[0][j] != one )
-				break;
-				k++;
-			}
-			bytesPerLine = k /8;
-		}
 	// l is pf data height
 	playfield_number++;
-	printf(" ldy #%d\n", l & 0xff); // truncate 256 to 0 to avoid needing to pfscroll to set the last byte in the buffer
+	printf(" ldy #%d\n", l);
 	printf("	LDA #<PF_data%d\n", playfield_number);
-	if(isPXE) {
-	    printf("	LDX #>PF_data%d\n", playfield_number);
-		printf(" jsr pfsetup%d\n", bytesPerLine);
-	} else {
-		printf("	LDX #((>PF_data%d) & $0f) | (((>PF_data%d) / 2) & $70)\n", playfield_number, playfield_number);
-		jsrbank1("pfsetup");
-	}
-
-
-
+	printf("	LDX #((>PF_data%d) & $0f) | (((>PF_data%d) / 2) & $70)\n", playfield_number, playfield_number);
+	jsrbank1("pfsetup");
 
 	// use sprite data recorder for pf data
 	sprintf(sprite_data[sprite_index++], "PF_data%d\n", playfield_number);
-	if(isPXE){
-
-		for (i  = 0; i < bytesPerLine; ++i)
-		{
-			for (j = 0; j < l; ++j)	// stored right side up
-			{
-				sprintf(data, "	.byte %%");
-				for (k = i * 8; k < (i+1) * 8; ++k)
-				if (pframdata[j][k] == one)
-					strcat(data, "1");
-				else
-					strcat(data, "0");
-				strcat(data, "\n");
-				strcpy(sprite_data[sprite_index++], data);
-			}
-		}
-	}
-	else
-	{
 	for (j = 0; j < l; ++j)	// stored right side up
 	{
 	    sprintf(data, "	.byte %%");
-		for (k = 31; k >= 24; k--)
+	    for (k = 31; k >= 24; k--)
 		if (pframdata[j][k] == one)
-			strcat(data, "1");
+		    strcat(data, "1");
 		else
-			strcat(data, "0");
+		    strcat(data, "0");
 	    strcat(data, "\n");
 	    strcpy(sprite_data[sprite_index++], data);
 	}
@@ -873,11 +738,11 @@ void playfield(char **statement)
 	for (j = 0; j < l; ++j)	// stored right side up
 	{
 	    sprintf(data, "	.byte %%");
-		for (k = 15; k >= 8; k--)
+	    for (k = 15; k >= 8; k--)
 		if (pframdata[j][k] == one)
-			strcat(data, "1");
+		    strcat(data, "1");
 		else
-			strcat(data, "0");
+		    strcat(data, "0");
 	    strcat(data, "\n");
 	    strcpy(sprite_data[sprite_index++], data);
 	}
@@ -893,7 +758,7 @@ void playfield(char **statement)
 	    strcat(data, "\n");
 	    strcpy(sprite_data[sprite_index++], data);
 	}
-	}
+
     }
 
 }
@@ -912,7 +777,7 @@ void jsr(char *location)
 {
 // determines whether to use the standard jsr (for 2k/4k or bankswitched stuff in current bank)
 // or to switch banks before calling the routine
-    if ((!bs) || (bank == last_bank) || isPXE)
+    if ((!bs) || (bank == last_bank))
     {
 	printf(" jsr %s\n", location);
 	return;
@@ -1033,7 +898,7 @@ int switchjoy(char *input_source)
 	printf(" bit SWCHA\n");
 	return 0;
     }
-	if (!strncmp(input_source, "joy0fire\0", 8))
+    if (!strncmp(input_source, "joy0fire\0", 8))
     {
 //     printf(" lda #$80\n");
 	printf(" bit INPT4\n");
@@ -1045,77 +910,12 @@ int switchjoy(char *input_source)
 	printf(" bit INPT5\n");
 	return 2;
     }
-	if(isPXE)
-	{
-		if (!strncmp(input_source, "joy2up\0", 6))
-		{
-		printf(" lda #$10\n");
-		printf(" bit SWCHA2\n");
-		return 0;
-		}
-		if (!strncmp(input_source, "joy2down\0", 8))
-		{
-		printf(" lda #$20\n");
-		printf(" bit SWCHA2\n");
-		return 0;
-		}
-		if (!strncmp(input_source, "joy2left\0", 8))
-		{
-	//     printf(" lda #$40\n");
-		printf(" bit SWCHA2\n");
-		return 1;
-		}
-		if (!strncmp(input_source, "joy2right\0", 9))
-		{
-	//     printf(" lda #$80\n");
-		printf(" bit SWCHA2\n");
-		return 2;
-		}
-		if (!strncmp(input_source, "joy3up\0", 6))
-		{
-		printf(" lda #1\n");
-		printf(" bit SWCHA2\n");
-		return 0;
-		}
-		if (!strncmp(input_source, "joy3down\0", 8))
-		{
-		printf(" lda #2\n");
-		printf(" bit SWCHA2\n");
-		return 0;
-		}
-		if (!strncmp(input_source, "joy3left\0", 8))
-		{
-		printf(" lda #4\n");
-		printf(" bit SWCHA2\n");
-		return 0;
-		}
-		if (!strncmp(input_source, "joy3right\0", 9))
-		{
-		printf(" lda #8\n");
-		printf(" bit SWCHA2\n");
-		return 0;
-		}
-		if (!strncmp(input_source, "joy2fire\0", 8))
-		{
-	//     printf(" lda #$80\n");
-		printf(" bit INPT6\n");
-		return 2;
-		}
-		if (!strncmp(input_source, "joy3fire\0", 8))
-		{
-	//     printf(" lda #$80\n");
-		printf(" bit INPT7\n");
-		return 2;
-		}
-	}
     prerror("invalid console switch/controller reference\n");
     exit(1);
 }
 
 void newbank(int bankno)
 {
-	if(isPXE) // PXE doesn't have bank switching
-		return;
     FILE *bs_support;
     char line[500];
     char fullpath[500];
@@ -1408,7 +1208,6 @@ void add_includes(char *myinclude)
     if (includesfile_already_done)
 	fprintf(stderr, "%d: Warning: include ignored (includes should typically precede other commands)\n", line);
     strcat(user_includes, myinclude);
-    strcat(user_includes, "\n");
 }
 
 void add_inline(char *myinclude)
@@ -1554,7 +1353,7 @@ void create_includes(char *includesfile)
 	}
 	if (writeline)
 	{
-	    if (!strncasecmp(dline, "bb.asm", 6))
+	    if (!strncasecmp(dline, "bb.asm\0", 6))
 		if (user_includes[0] != '\0')
 		    fprintf(includeswrite, "%s", user_includes);
 	    fprintf(includeswrite, "%s", dline);
@@ -1572,19 +1371,7 @@ void printindex(char *mystatement, int myindex)
 	printf("%s\n", mystatement);
     }
     else
-	{
-		if(isPXE)
-		{
-			int skipSpaces = 0;
-			for(; mystatement[skipSpaces] == ' '; skipSpaces++)
-				;
-			printf("$10%s,x\n", &mystatement[skipSpaces]);	// indexed with x!
-		}
-		else
-		{
-			printf("%s,x\n", mystatement);	// indexed with x!
-		}
-	}
+	printf("%s,x\n", mystatement);	// indexed with x!
 }
 
 void loadindex(char *myindex)
@@ -1908,7 +1695,7 @@ void function(char **statement)
 {
     // declares a function - only needed if function is in bB.  For asm functions, see
     // the help.html file.
-    // determine number of args, then run until we get an end. 
+    // determine number of args, then run until we get an end.
     doingfunction = 1;
     printf("%s\n", statement[2]);
     printf("	STA temp1\n");
@@ -2042,20 +1829,6 @@ int findlabel(char **statement, int i)
 	return 1;
     if (!strncmp(statementcache, "player9color:\0", 13))
 	return 1;
-    if (!strncmp(statementcache, "player10color:\0", 14))
-	return 1;
-    if (!strncmp(statementcache, "player11color:\0", 14))
-	return 1;
-    if (!strncmp(statementcache, "player12color:\0", 14))
-	return 1;
-    if (!strncmp(statementcache, "player13color:\0", 14))
-	return 1;
-    if (!strncmp(statementcache, "player14color:\0", 14))
-	return 1;
-    if (!strncmp(statementcache, "player15color:\0", 14))
-	return 1;
-    if (!strncmp(statementcache, "player16color:\0", 14))
-	return 1;
     if (!strncmp(statementcache, "player0:\0", 8))
 	return 1;
     if (!strncmp(statementcache, "player1:\0", 8))
@@ -2076,20 +1849,6 @@ int findlabel(char **statement, int i)
 	return 1;
     if (!strncmp(statementcache, "player9:\0", 8))
 	return 1;
-    if (!strncmp(statementcache, "player10:\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player11:\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player12:\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player13:\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player14:\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player15:\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player16:\0", 9))
-	return 1;
     if (!strncmp(statementcache, "player1-\0", 8))
 	return 1;
     if (!strncmp(statementcache, "player2-\0", 8))
@@ -2105,20 +1864,6 @@ int findlabel(char **statement, int i)
     if (!strncmp(statementcache, "player7-\0", 8))
 	return 1;
     if (!strncmp(statementcache, "player8-\0", 8))
-	return 1;
-    if (!strncmp(statementcache, "player9-\0", 8))
-	return 1;
-    if (!strncmp(statementcache, "player10-\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player11-\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player12-\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player13-\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player14-\0", 9))
-	return 1;
-    if (!strncmp(statementcache, "player15-\0", 9))
 	return 1;
     if (!strncmp(statementcache, "playfield:\0", 10))
 	return 1;
@@ -2210,7 +1955,7 @@ void sdata(char **statement)
 
 void data(char **statement)
 {
-    char data[201];
+    char data[200];
     char **data_length;
     char **deallocdata_length;
     int i, j;
@@ -2238,12 +1983,6 @@ void data(char **statement)
 	    exit(1);
 	}
 	line++;
-	data[200]=0;
-	if (strlen(data)>=199)
-	{
-	    prerror("Error: Maximum line length exceeded in data statement\n");
-	    exit(1);
-	}
 	if (!strncmp(data, "end\0", 3))
 	    break;
 	remove_trailing_commas(data);
@@ -2330,8 +2069,6 @@ void ongoto(char **statement)
 
 void dofor(char **statement)
 {
-    removeCR(statement[6]);
-
     if (strcmp(statement[4], Areg))
     {
 	printf("	LDA ");
@@ -2412,9 +2149,9 @@ void next(char **statement)
     {
 	// normally, the generated code adds to or subtracts from the for variable, and checks
 	// to see if it's less than the ending value.
-	// however, if the step would make the variable less than zero or more than 255 
+	// however, if the step would make the variable less than zero or more than 255
 	// then this check will not work.  The compiler will attempt to detect this situation
-	// if the step and end are known.  If the step and end are not known (that is, 
+	// if the step and end are known.  If the step and end are not known (that is,
 	// either is a variable) then much more complex code must be generated.
 
 	printf("	LDA %s\n", forvar[numfors]);
@@ -2480,109 +2217,6 @@ void next(char **statement)
 	printf(".%s\n", failsafelabel);
 }
 
-void autodim (char **statement)
-{
-    #define AD_BYTE 0
-    #define AD_44  1
-    #define AD_88  2
-
-    static int inititialized = 0;
-    static char start_addr[80];
-    static char end_addr[80];
-    static int current_index;
-
-    int variable_type;
-    int memsize,t;
-    int objsize, objcount;
-
-    // when arg2=init...
-    //         1           2         3         4
-    //     autodim       init   start addr  end addr
-
-    // when arg2=byte, 8.8, or 4.4...
-    //         1           2         3         4
-    //     autodim       type      name      count
-
-    assertminimumargs (statement, "autodim", 2);
-    removeCR (statement[3]);
-    removeCR (statement[4]);
-
-    if (strncmp(statement[2],"init",5)==0)
-    {
-        assertminimumargs (statement, "autodim (init)", 3);
-        inititialized = 1;
-        current_index=0;
-        strncpy(start_addr,statement[3],79);
-        strncpy(end_addr,statement[4],79);
-        return;
-    }
-
-    if(!inititialized)
-        prerror ("autodim used without initializing.");
-
-    variable_type = -1;
-    if (strncmp(statement[2],"byte",5)==0)
-    {
-        variable_type = AD_BYTE;
-        objsize = 1;
-    }
-    else if (strncmp(statement[2],"4.4",5)==0)
-    {
-        variable_type = AD_44;
-        objsize = 1;
-    }
-    else if (strncmp(statement[2],"8.8",5)==0)
-    {
-        variable_type = AD_88;
-        objsize = 2;
-    }
-
-    if(variable_type == -1)
-        prerror ("autodim type not recognized.");
-
-    if ((statement[4][0] == 0) || (statement[4][0] == ':'))
-        objcount=1;
-    else
-    {
-        // retrieve and validate how many bytes/objects are needed
-        objcount = strictatoi (statement[4]);
-        if (objcount<1)
-            prerror ("autodim invalid object count used.");
-    }
-
-    // register the base variable name
-    snprintf (redefined_variables[numredefvars], 100, "%s = (%s + %d)",statement[3],start_addr,current_index);
-    numredefvars++;
-
-    if ( variable_type == AD_44 )
-    {
-        snprintf (redefined_variables[numredefvars], 100, "%sb44 = (%s + %d)",statement[3],start_addr,current_index);
-        numredefvars++;
-        snprintf (fixpoint44[0][numfixpoint44], 46, "%s",statement[3]);
-        snprintf (fixpoint44[1][numfixpoint44], 46, "%sb44",statement[3]);
-        numfixpoint44++;
-    }
-    if ( variable_type == AD_88 )
-    {
-        snprintf (redefined_variables[numredefvars], 100, "%s_hi = (%s + %d)",statement[3],start_addr,current_index);
-        numredefvars++;
-        snprintf (redefined_variables[numredefvars], 100, "%s_lo = (%s + %d)",statement[3],start_addr,current_index+objcount);
-        numredefvars++;
-        snprintf (fixpoint88[0][numfixpoint88], 46, "%s",statement[3]);
-        snprintf (fixpoint88[1][numfixpoint88], 46, "%s_lo",statement[3]);
-        numfixpoint88++;
-    }
-
-    // advance the autodim index past this recent allocation...
-    current_index = current_index + (objcount * objsize);
-
-    // Add an assembly check that the allocation didn't go past the end value
-    // This needs to be at the asm level, because we allow the program to
-    // use symbols for the start and end address.
-    printf(" if ((%s + %d) > %s)\n echo \"\"\n echo \"######## ERROR: autodim of variable '%s' exceeded range end. (%s)\"\n  ERR\n endif\n",start_addr,current_index-1, end_addr, statement[3],end_addr);
-}
-
-
 void dim(char **statement)
 {
     // just take the statement and pass it right to a header file
@@ -2643,7 +2277,7 @@ void doreturn(char **statement)
     // 1=return thisbank
     // 2=return otherbank
 
-    if (isPXE || !strncmp(statement[2], "thisbank\0", 8) || !strncmp(statement[3], "thisbank\0", 8))
+    if (!strncmp(statement[2], "thisbank\0", 8) || !strncmp(statement[3], "thisbank\0", 8))
 	bankedreturn = 1;
     else if (!strncmp(statement[2], "otherbank\0", 9) || !strncmp(statement[3], "otherbank\0", 9))
 	bankedreturn = 2;
@@ -2690,7 +2324,7 @@ void doreturn(char **statement)
 	return;
     }
 
-    if (bs && !isPXE)			// check if sub was called from the same bank
+    if (bs)			// check if sub was called from the same bank
     {
 	if (bs == 64)
 	{
@@ -2738,11 +2372,7 @@ void pfread(char **statement)
     {
 	printf("	lda #<C_function\n");
 	printf("	sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #(>C_function)\n");
-	} else {
-		printf("	lda #(>C_function) & $0F\n");
-	}
+	printf("	lda #(>C_function) & $0F\n");
 	printf("	sta DF0HI\n");
 	printf("    lda #24\n");
 	printf("    sta DF0WRITE\n");
@@ -2791,11 +2421,7 @@ void pfpixel(char **statement)
     {
 	printf("	lda #<C_function\n");
 	printf("	sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #(>C_function)\n");
-	} else {
-		printf("	lda #(>C_function) & $0F\n");
-	}
+	printf("	lda #(>C_function) & $0F\n");
 	printf("	sta DF0HI\n");
     }
 
@@ -2848,11 +2474,7 @@ void pfhline(char **statement)
     {
 	printf("	lda #<C_function\n");
 	printf("	sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #(>C_function)\n");
-	} else {
-		printf("	lda #(>C_function) & $0F\n");
-	}
+	printf("	lda #(>C_function) & $0F\n");
 	printf("	sta DF0HI\n");
     }
 
@@ -2918,11 +2540,7 @@ void pfvline(char **statement)
     {
 	printf("	lda #<C_function\n");
 	printf("	sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #(>C_function)\n");
-	} else {
-		printf("	lda #(>C_function) & $0F\n");
-	}
+	printf("	lda #(>C_function) & $0F\n");
 	printf("	sta DF0HI\n");
     }
 
@@ -2972,61 +2590,6 @@ void pfvline(char **statement)
 void pfscroll(char **statement)
 {
     invalidate_Areg();
-	if (isPXE)
-	{
-		if (!strncmp(statement[2], "right\0", 5))
-		{
-			if (statement[3][0] >= '0' && statement[3][0] <= '9')
-			{
-				printf(" LDA #%s\n", statement[3]);
-			}
-			else
-			{
-				printf(" LDA #1\n");
-			}
-			jsr("pfscroll_right");
-			return;
-		}
-		if (!strncmp(statement[2], "left\0", 5))
-		{
-			if (statement[3][0] >= '0' && statement[3][0] <= '9')
-			{
-				printf(" LDA #%s\n", statement[3]);
-			}
-			else
-			{
-				printf(" LDA #1\n");
-			}
-			jsr("pfscroll_left");
-			return;
-		}
-		if (!strncmp(statement[2], "down\0", 5))
-		{
-			if (statement[3][0] >= '0' && statement[3][0] <= '9')
-			{
-				printf(" LDA #%s\n", statement[3]);
-			}
-			else
-			{
-				printf(" LDA #1\n");
-			}
-			jsr("pfscroll_down");
-			return;
-		}
-		if (!strncmp(statement[2], "up\0", 5))
-		{
-			if (statement[3][0] >= '0' && statement[3][0] <= '9')
-			{
-				printf(" LDA #%s\n", statement[3]);
-			}
-			else
-			{
-				printf(" LDA #1\n");
-			}
-			jsr("pfscroll_up");
-			return;
-		}
-	}
     if (bs == 28)
     {
 	//DPC+ version of function uses the syntax: pfscroll #LINES [start queue#] [end queue#]
@@ -3040,11 +2603,7 @@ void pfscroll(char **statement)
 	}
 	printf(" lda #<C_function\n");
 	printf(" sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #(>C_function)\n");
-	} else {
-		printf("	lda #(>C_function) & $0F\n");
-	}
+	printf(" lda #(>C_function) & $0F\n");
 	printf(" sta DF0HI\n");
 
 	printf(" lda #32\n");
@@ -3205,75 +2764,61 @@ void doend()
 	printf(" ENDM\n");
 	macroactive = 0;
     }
-    else if (!doingfunction)
-	prerror("extraneous end keyword encountered\n");
     else
-	doingfunction=0;
+	prerror("extraneous end statement found");
 }
 
 void player(char **statement)
 {
-	int maxp1copies = isPXE ? 16 : 9;
     int height = 0, i = 0;	//calculating sprite height
     int doingcolor = 0;		//doing player colors?
     char label[200];
     char j;
     char data[200];
-    int pl = atoi(&statement[1][6]);
-	int rangeEnd = pl;
+    char pl = statement[1][6];
     int heightrecord;
-	char * dash = strstr(statement[1], "-");
-    if (dash)
-	rangeEnd = atoi(&dash[1]);
-    if (strstr(statement[1], "color"))
+    if (statement[1][7] == 'c')
+	doingcolor = 1;
+    if ((statement[1][7] == '-') && (statement[1][9] == 'c'))
 	doingcolor = 1;
     if (!doingcolor)
-	sprintf(label, "player%s_%d\n", statement[0], pl);
+	sprintf(label, "player%s_%c\n", statement[0], pl);
     else
-	sprintf(label, "playercolor%s_%d\n", statement[0], pl);
+	sprintf(label, "playercolor%s_%c\n", statement[0], pl);
     removeCR(label);
-    if ((multisprite == 2) && (pl != 0))
+    if ((multisprite == 2) && (pl != '0'))
     {
-	printf("	lda #<(playerpointers+%d)\n", (pl - 1) * 2 + (maxp1copies * 2) * doingcolor);
+	printf("	lda #<(playerpointers+%d)\n", (pl - 49) * 2 + 18 * doingcolor);
 	printf("	sta DF0LOW\n");
-	if(isPXE) {
-		printf("	lda #(>(playerpointers+%d))\n", (pl - 1) * 2 + (maxp1copies * 2) * doingcolor);
-	} else {
-		printf("	lda #(>(playerpointers+%d)) & $0F\n", (pl - 1) * 2 + (maxp1copies * 2) * doingcolor);
-	}
-	
+	printf("	lda #(>(playerpointers+%d)) & $0F\n", (pl - 49) * 2 + 18 * doingcolor);
 	printf("	sta DF0HI\n");
     }
     printf("	LDX #<%s\n", label);
-    if ((multisprite == 2) && (pl != 0))
+    if ((multisprite == 2) && (pl != '0'))
 	printf("	STX DF0WRITE\n");
     else
     {
 	if (!doingcolor)
-	    printf("	STX player%dpointerlo\n", pl);
+	    printf("	STX player%cpointerlo\n", pl);
 	else
-	    printf("	STX player%dcolor\n", pl);
+	    printf("	STX player%ccolor\n", pl);
     }
     if (multisprite == 2)
-	if(isPXE) {
-		printf("	LDA #>%s\n", label);	// PXE
-	} else {
-		printf("	LDA #((>%s) & $0f) | (((>%s) / 2) & $70)\n", label, label);	// DPC+
-	}
+	printf("	LDA #((>%s) & $0f) | (((>%s) / 2) & $70)\n", label, label);	// DPC+
     else
 	printf("	LDA #>%s\n", label);
-    if ((multisprite == 2) && (pl != 0))
+    if ((multisprite == 2) && (pl != '0'))
 	printf("	STA DF0WRITE\n");
     else
     {
 	if (!doingcolor)
-	    printf("	STA player%dpointerhi\n", pl);
+	    printf("	STA player%cpointerhi\n", pl);
 	else
-	    printf("	STA player%dcolor+1\n", pl);
+	    printf("	STA player%ccolor+1\n", pl);
     }
-    if ((dash) && (multisprite == 2) && (pl != 0))	// multiple players
+    if ((statement[1][7] == '-') && (multisprite == 2) && (pl != '0'))	// multiple players
     {
-	for (j = pl + 1; j <= rangeEnd; j++)
+	for (j = statement[1][6] + 1; j <= statement[1][8]; j++)
 	{
 	    printf("	STX DF0WRITE\n");
 	    printf("	STA DF0WRITE\n");	// creates multiple "copies" of single sprite
@@ -3322,7 +2867,7 @@ void player(char **statement)
     }				// potential bug: should this go after the below page wrapping stuff to prevent possible issues?
 
     sprintf(sprite_data[sprite_index++], "%s\n", label);
-    if (multisprite == 1 && pl == 0)
+    if (multisprite == 1 && pl == '0')
     {
 	sprintf(sprite_data[sprite_index++], "	.byte 0\n");
     }
@@ -3345,7 +2890,7 @@ void player(char **statement)
     }
 
 
-    if (multisprite == 1 && pl == 0)
+    if (multisprite == 1 && pl == '0')
 	height++;
 
 // record height and add page-wrap prevention
@@ -3355,7 +2900,7 @@ void player(char **statement)
 	sprintf(sprite_data[heightrecord + 1], "	repeat ($100-<*)\n	.byte 0\n");
 	sprintf(sprite_data[heightrecord + 2], "	repend\n	endif\n");
     }
-    if (multisprite == 1 && pl == 0)
+    if (multisprite == 1 && pl == '0')
 	height--;
 
 //  printf(".%sjump%c\n",statement[0],pl);
@@ -3366,14 +2911,14 @@ void player(char **statement)
     else if (!doingcolor)
 	printf("	LDA #%d\n", height - 1);	// added -1);
     if (!doingcolor)
-	printf("	STA player%dheight\n", pl);
+	printf("	STA player%cheight\n", pl);
 
-    if ((dash) && (multisprite == 2) && (pl != 0))	// multiple players
+    if ((statement[1][7] == '-') && (multisprite == 2) && (pl != '0'))	// multiple players
     {
-	for (j = pl + 1; j <= rangeEnd; j++)
+	for (j = statement[1][6] + 1; j <= statement[1][8]; j++)
 	{
 	    if (!doingcolor)
-		printf("	STA player%dheight\n", j);
+		printf("	STA player%cheight\n", j);
 	}
     }
 
@@ -3388,7 +2933,7 @@ void lives(char **statement)
     if (!lifekernel)
     {
 	lifekernel = 1;
-	//strcpy(redefined_variables[numredefvars++],"lifekernel = 1"); 
+	//strcpy(redefined_variables[numredefvars++],"lifekernel = 1");
     }
 
     sprintf(label, "lives__%s\n", statement[0]);
@@ -3589,11 +3134,7 @@ void scorecolors(char **statement)
     printf("	lda #<scoredata\n");
     printf("	STA DF0LOW\n");
 
-	if(isPXE) {
-		printf("	lda #((>scoredata))\n");
-	} else {
-		printf("	lda #((>scoredata) & $0f)\n");
-	}
+    printf("	lda #((>scoredata) & $0f)\n");
     printf("	STA DF0HI\n");
     for (i = 0; i < 9; ++i)
     {
@@ -3632,7 +3173,7 @@ void doif(char **statement)
     int Aregmatch = 0;
     char Aregcopy[200];
     char **cstatement;		//conditional statement
-    char **dealloccstatement;	//for deallocation  
+    char **dealloccstatement;	//for deallocation
 
     strcpy(Aregcopy, "index-invalid");
 
@@ -3702,7 +3243,7 @@ void doif(char **statement)
 	}
     }
 
-    if ((!strncmp(statement[2], "joy0\0", 4)) || (!strncmp (statement[2], "joy1\0", 4)) || (isPXE && ((!strncmp(statement[2], "joy2\0", 4)) || (!strncmp (statement[2], "joy3\0", 4)))) || (!strncmp(statement[2], "switch\0", 6)))
+    if ((!strncmp(statement[2], "joy\0", 3)) || (!strncmp(statement[2], "switch\0", 6)))
     {
 	i = switchjoy(statement[2]);
 	if (!islabel(statement))
@@ -3821,11 +3362,7 @@ void doif(char **statement)
 	    {
 		printf("	lda #<C_function\n");
 		printf("	sta DF0LOW\n");
-		if(isPXE) {
-			printf("	lda #(>C_function)\n");
-		} else {
-			printf("	lda #(>C_function) & $0F\n");
-		}		
+		printf("	lda #(>C_function) & $0F\n");
 		printf("	sta DF0HI\n");
 		printf("  lda #20\n");
 		printf("  sta DF0WRITE\n");
@@ -4556,23 +4093,17 @@ int isoperator(char op)
 
 void displayoperation(char *opcode, char *operand, int index)
 {
-	
-	if (!strncmp(operand, "stackpull\0", 9))
+    if (!strncmp(operand, "stackpull\0", 9))
     {
-	int base = 0;
-	if(isPXE)
-	{
-		// PXE maps stack and zero pages to separate RAM and must use absolute addressing when indexing into the stack
-		base = 0x100;
-	}
 	if (opcode[0] == '-')
 	{
-	    // operands swapped 
-	    printf("	TSX\n");
-	    printf("	STA $%x,x\n", base);
+	    // operands swapped
+	    printf("	TAY\n");
 	    printf("	PLA\n");
+	    printf("	TSX\n");
+	    printf("	STY $00,x\n");
 	    printf("	SEC\n");
-	    printf("	SBC $%x,x\n", base);
+	    printf("	SBC $00,x\n");
 	}
 	else if (opcode[0] == '/')
 	{
@@ -4585,7 +4116,7 @@ void displayoperation(char *opcode, char *operand, int index)
 	    printf("	TSX\n");
 	    printf("	INX\n");
 	    printf("	TXS\n");
-	    printf("	%s $%x,x\n", opcode + 1, base);
+	    printf("	%s $00,x\n", opcode + 1);
 	}
     }
     else
@@ -4593,24 +4124,6 @@ void displayoperation(char *opcode, char *operand, int index)
 	printf("	%s ", opcode + 1);
 	printindex(operand, index);
     }
-}
-
-void increment(char **statement)
-{
-    //   1        2    3
-    // variable  "+"  "+"
-
-    assertminimumargs (statement, "increment notation", 2);
-    printf ("  inc %s\n", statement[1]);
-}
-
-void decrement(char **statement)
-{
-    //   1        2    3
-    // variable  "-"  "-"
-
-    assertminimumargs (statement, "decrement notation", 2);
-    printf ("  dec %s\n", statement[1]);
 }
 
 void dec(char **cstatement)
@@ -4742,7 +4255,7 @@ void dolet(char **cstatement)
 
 //for(i=0;i<20;++i)fprintf(stderr,"%s ",rpn_statement[i]);i=0;
 
-	// now parse rpn statement 
+	// now parse rpn statement
 
 //    strcpy(atomic_statement[2],"Areg");
 //    strcpy(atomic_statement[3],"=");
@@ -5133,22 +4646,12 @@ void dolet(char **cstatement)
     else
     {				// This is generic x=num or var
 
-	// before emitting the initial LDA, we need to check if it's a multiply by
-	// constant with the constant in the inconvenient position, and swap if so.
-	if ((statement[5][0] == '*') && (isimmed(statement[4]) && !isimmed(statement[6]) && checkmul(atoi(statement[4])) ))
-	{
-		// swap operands to avoid mul routine
-		strcpy(operandcopy, statement[4]); // temp save
-		strcpy(statement[4], statement[6]);
-		strcpy(statement[6], operandcopy);
-	}
-
 	if (!Aregmatch)		// do we already have the correct value in A?
 	{
 	    if (index & 2)
 		loadindex(&getindex1[0]);
 
-// if 8.8=8.8+8.8: this LDA will be superfluous - fix this at some point   
+// if 8.8=8.8+8.8: this LDA will be superfluous - fix this at some point
 
 //      if (!fixpoint1 && !fixpoint2 && statement[5][0]!='(')
 	    if (((!fixpoint1 && !fixpoint2) || (!fixpoint1 && fixpoint2 == 8)) && statement[5][0] != '(')
@@ -5338,6 +4841,13 @@ void dolet(char **cstatement)
 	}
 	else if (statement[5][0] == '*')
 	{
+	    if (isimmed(statement[4]) && !isimmed(statement[6]) && checkmul(atoi(statement[4])))
+	    {
+		// swap operands to avoid mul routine
+		strcpy(operandcopy, statement[4]);	// place here temporarily
+		strcpy(statement[4], statement[6]);
+		strcpy(statement[6], operandcopy);
+	    }
 	    if (fixpoint2 == 4)
 		printf("	LDA %s\n", statement[4]);
 	    if ((!isimmed(statement[6])) || (!checkmul(atoi(statement[6]))))
@@ -5482,17 +4992,17 @@ void dolet(char **cstatement)
 void dogoto(char **statement)
 {
     int anotherbank = 0;
-    if (!isPXE && !strncmp(statement[3], "bank", 4))
+    if (!strncmp(statement[3], "bank", 4))
     {
-		anotherbank = (int) (statement[3][4]) - '0';
-		if (!isPXE && (statement[3][5] >= '0') && (statement[3][5] <= '9'))
-			anotherbank = (int) (statement[3][5]) - 38;
+	anotherbank = (int) (statement[3][4]) - '0';
+	if ((statement[3][5] >= '0') && (statement[3][5] <= '9'))
+	    anotherbank = (int) (statement[3][5]) - 38;
     }
     else
     {
-		printf(" jmp .%s\n", statement[2]);
-		return;
-	}
+	printf(" jmp .%s\n", statement[2]);
+	return;
+    }
 
 // if here, we're jmp'ing to another bank
 // we need to switch banks
@@ -5520,16 +5030,16 @@ void gosub(char **statement)
     // fprintf(stderr,"Max. nested gosubs exceeded in line %s\n",statement[0]);
     // exit(1);
     //}
-    if (!isPXE && !strncmp(statement[3], "bank", 4))
+    if (!strncmp(statement[3], "bank", 4))
     {
-		anotherbank = (int) (statement[3][4]) - '0';
-		if ((statement[3][5] >= '0') && (statement[3][5] <= '9'))
-			anotherbank = (int) (statement[3][5]) - 38;
+	anotherbank = (int) (statement[3][4]) - '0';
+	if ((statement[3][5] >= '0') && (statement[3][5] <= '9'))
+	    anotherbank = (int) (statement[3][5]) - 38;
     }
     else
     {
-		printf(" jsr .%s\n", statement[2]);
-		return;
+	printf(" jsr .%s\n", statement[2]);
+	return;
     }
 
 // if here, we're jsr'ing to another bank
@@ -5565,11 +5075,6 @@ void gosub(char **statement)
     printf(" ldx #%d\n", anotherbank);
     printf(" jmp BS_jsr\n");
     printf("ret_point%d\n", numjsrs);
-}
-
-void rerand()
-{
-    jsr("randomize");
 }
 
 void set(char **statement)
@@ -5772,26 +5277,14 @@ void set(char **statement)
 	}
 	else if (!strncmp(statement[3], "DPC\0", 3))
 	{
-		multisprite = 2;
-		strcpy(redefined_variables[numredefvars++], "multisprite = 2");
-    	create_includes("DPCplus.inc");
+	    multisprite = 2;
+	    strcpy(redefined_variables[numredefvars++], "multisprite = 2");
+	    create_includes("DPCplus.inc");
 	    bs = 28;
 	    last_bank = 7;
 	    strcpy(redefined_variables[numredefvars++], "bankswitch_hotspot = $1FF6");
 	    strcpy(redefined_variables[numredefvars++], "bankswitch = 28");
 	    strcpy(redefined_variables[numredefvars++], "bs_mask = 7");
-	}
-	else if (!strncmp(statement[3], "PXE\0", 3))
-	{
-		multisprite = 2;
-		strcpy(redefined_variables[numredefvars++], "multisprite = 2");
-		isPXE = 1;
-		strcpy(redefined_variables[numredefvars++], "PXE = 1");
-		create_includes("PXE.inc");
-	    bs = 28;
-		strcpy(redefined_variables[numredefvars++], "bankswitch_hotspot = $1FF6");
-	    strcpy(redefined_variables[numredefvars++], "bankswitch = 28");
-		strcpy(redefined_variables[numredefvars++], "bs_mask = 7");
 	}
 	else if (!strncmp(statement[3], "multisprite_no_include\0", 11))
 	{
@@ -6003,35 +5496,9 @@ void drawscreen()
 	jsr("drawscreen");
 }
 
-void prinfo (char *format, ...)
+void prerror(char *myerror)
 {
-    char buffer[1024];
-    va_list args;
-    va_start (args, format);
-    vsnprintf (buffer, 1023, format, args);
-    fprintf (stderr, "*** INFO  %s\n", buffer);
-    va_end (args);
-}
-
-void prwarn (char *format, ...)
-{
-    char buffer[1024];
-    va_list args;
-    va_start (args, format);
-    vsnprintf (buffer, 1023, format, args);
-    fprintf (stderr, "*** WARNING  line %d: %s\n", line, buffer);
-    va_end (args);
-}
-
-void prerror (char *format, ...)
-{
-    char buffer[1024];
-    va_list args;
-    va_start (args, format);
-    vsnprintf (buffer, 1023, format, args);
-    fprintf (stderr, "*** ERROR  line %d: %s\n", line, buffer);
-    va_end (args);
-    exit (1);
+    fprintf(stderr, "(%d): %s\n", line, myerror);
 }
 
 int printimmed(char *value)
@@ -6046,7 +5513,7 @@ int isimmed(char *value)
 {
     // search queue of constants
     int i;
-    removeCR(value);
+    // removeCR(value);
     for (i = 0; i < numconstants; ++i)
     {
 	if (!strcmp(value, constants[i]))

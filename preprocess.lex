@@ -1,3 +1,26 @@
+/**
+ * bAtari-Basic
+ * Copyright (c) 2021
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ */
+
+/**
+ * preprocess.lex
+ * Preprocess Batari Basic to check for lexical correctness
+ */
 %{
 #include <stdlib.h>
 int linenumber=1;
@@ -8,28 +31,17 @@ int linenumber=1;
 %x endmcomment
 %x comment
 %x asm
-%x asm_mcomment
 %x data
-%x data_mcomment
 %x sdata
-%x sdata_mcomment
 %x player
-%x player_mcomment
 %x lives
-%x lives_mcomment
 %x playercolor
-%x playercolor_mcomment
 %x scorecolors
-%x scorecolors_mcomment
 %x pffirstline
 %x playfield
-%x playfield_mcomment
 %x pfcolors
-%x pfcolors_mcomment
 %x bkcolors
-%x bkcolors_mcomment
 %x pfheights
-%x pfheights_mcomment
 %x includes
 %x collision
 %%
@@ -56,64 +68,48 @@ int linenumber=1;
 
 "_asm"            printf("%s", yytext);
 "asm" {printf("%s",yytext);BEGIN(asm);}
-<asm>";".* ;
-<asm>"/*" {BEGIN(asm_mcomment);}
 <asm>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<asm_mcomment>"*/" {BEGIN(asm);}
-<asm_mcomment>. ;
+<asm>"\n" {linenumber++;printf("\n");}
 
 "_sdata"            printf("%s", yytext);
 "sdata" {printf("%s",yytext);BEGIN(sdata);}
 <sdata>"=" printf(" %s ", yytext);
 <sdata>[ \t]+ putchar(' ');
-<sdata>";".* ;
-<sdata>"/*" {BEGIN(sdata_mcomment);}
+<sdata>^"\nend" printf("%s",yytext);
 <sdata>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<sdata_mcomment>"*/" {BEGIN(sdata);}
-<sdata_mcomment>. ;
+<sdata>"\n" {linenumber++;printf("\n");}
 
 "_data"            printf("%s", yytext);
 "data" {printf("%s",yytext);BEGIN(data);}
-<data>";".* ;
-<data>"/*" {BEGIN(data_mcomment);}
+<data>^"\nend" printf("%s",yytext);
 <data>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<data_mcomment>"*/" {BEGIN(data);}
-<data_mcomment>. ;
+<data>"\n" {linenumber++;printf("\n");}
 
 "_include"            printf("%s", yytext);
 "include" {printf("%s",yytext);BEGIN(includes);}
-"inline" {printf("%s",yytext);BEGIN(includes);}
 <includes>^\n* printf("%s",yytext);
 <includes>\n {linenumber++;printf("\n");BEGIN(INITIAL);}
 
 "player"[0123456789-]+: {printf("%s",yytext);BEGIN(player);}
-<player>";".* ;
-<player>"/*" {BEGIN(player_mcomment);}
+<player>^"\nend" printf("%s",yytext);
 <player>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<player_mcomment>"*/" {BEGIN(player);}
-<player_mcomment>. ;
+<player>"\n" {linenumber++;printf("\n");}
 
 "lives:" {printf("%s",yytext);BEGIN(lives);}
-<lives>";".* ;
-<lives>"/*" {BEGIN(lives_mcomment);}
+<lives>^"\nend" printf("%s",yytext);
 <lives>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<lives_mcomment>"*/" {BEGIN(lives);}
-<lives_mcomment>. ;
+<lives>"\n" {linenumber++;printf("\n");}
 
 "scorecolors:" {printf("%s",yytext);BEGIN(scorecolors);}
 <scorecolors>[ \t]+ ;
-<scorecolors>";".* ;
-<scorecolors>"/*" {BEGIN(scorecolors_mcomment);}
+<scorecolors>^"\nend" printf("%s",yytext);
 <scorecolors>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<scorecolors_mcomment>"*/" {BEGIN(scorecolors);}
-<scorecolors_mcomment>. ;
+<scorecolors>"\n" {linenumber++;printf("\n");}
 
 "player"[0123456789-]+"color:" {printf("%s",yytext);BEGIN(playercolor);}
-<playercolor>";".* ;
-<playercolor>"/*" {BEGIN(playercolor_mcomment);}
+<playercolor>^"\nend" printf("%s",yytext);
 <playercolor>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<playercolor_mcomment>"*/" {BEGIN(playercolor);}
-<playercolor_mcomment>. ;
+<playercolor>"\n" {linenumber++;printf("\n");}
 
 "playfield:" {printf("%s",yytext);BEGIN(pffirstline);}
 
@@ -122,35 +118,27 @@ int linenumber=1;
 
 "_playfield"            printf("%s", yytext);
 <playfield>[ \t]+ ;
-<playfield>";".* ;
-<playfield>"/*" {BEGIN(playfield_mcomment);}
+<playfield>^"\nend" printf(" %s",yytext);
 <playfield>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<playfield_mcomment>"*/" {BEGIN(playfield);}
-<playfield_mcomment>. ;
+<playfield>"\n" {linenumber++;printf("\n");}
 
 [pP][fF]"colors:" {printf("%s",yytext);BEGIN(pfcolors);}
 <pfcolors>[ \t]+ printf(" ");
-<pfcolors>";".* ;
-<pfcolors>"/*" {BEGIN(pfcolors_mcomment);}
+<pfcolors>^"\nend" printf(" %s",yytext);
 <pfcolors>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<pfcolors_mcomment>"*/" {BEGIN(pfcolors);}
-<pfcolors_mcomment>. ;
+<pfcolors>"\n" {linenumber++;printf("\n");}
 
 [bB][kK]"colors:" {printf("%s",yytext);BEGIN(bkcolors);}
 <bkcolors>[ \t]+ printf(" ");
-<bkcolors>";".* ;
-<bkcolors>"/*" {BEGIN(bkcolors_mcomment);}
+<bkcolors>^"\nend" printf(" %s",yytext);
 <bkcolors>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<bkcolors_mcomment>"*/" {BEGIN(bkcolors);}
-<bkcolors_mcomment>. ;
+<bkcolors>"\n" {linenumber++;printf("\n");}
 
 [pP][fF]"heights:" {printf("%s",yytext);BEGIN(pfheights);}
 <pfheights>[ \t]+ printf(" ");
-<pfheights>";".* ;
-<pfheights>"/*" {BEGIN(pfheights_mcomment);}
+<pfheights>^"\nend" printf(" %s",yytext);
 <pfheights>"\nend" {linenumber++;printf("\nend");BEGIN(INITIAL);}
-<pfheights_mcomment>"*/" {BEGIN(pfheights);}
-<pfheights_mcomment>. ;
+<pfheights>"\n" {linenumber++;printf("\n");}
 
 "_collision"            printf("%s", yytext);
 "collision(" {printf("%s",yytext);BEGIN(collision);}
@@ -174,23 +162,23 @@ int linenumber=1;
 "}"          printf("%s", yytext);
 
 
-","              printf(" %s ", yytext);
-"("              printf(" %s ", yytext);
-")"              printf(" %s ", yytext);
-">="             printf(" %s ", yytext);
-"<="             printf(" %s ", yytext);
-[ \t]*"="[ \t]*  printf(" = ");
-"<>"             printf(" %s ", yytext);
-"<"              printf(" %s ", yytext);
-"+"              printf(" %s ", yytext);
-"-"              printf(" %s ", yytext);
-"/"+             printf(" %s ", yytext);
-"*"+             printf(" %s ", yytext);
-">"              printf(" %s ", yytext);
-":"              printf(" %s ", yytext);
-"&"+             printf(" %s ", yytext);
-"|"+             printf(" %s ", yytext);
-"^"              printf(" %s ", yytext);
+","            printf(" %s ", yytext);
+"("            printf(" %s ", yytext);
+")"            printf(" %s ", yytext);
+">="            printf(" %s ", yytext);
+"<="            printf(" %s ", yytext);
+"="            printf(" %s ", yytext);
+"<>"            printf(" %s ", yytext);
+"<"            printf(" %s ", yytext);
+"+"            printf(" %s ", yytext);
+"-"            printf(" %s ", yytext);
+"/"+            printf(" %s ", yytext);
+"*"+            printf(" %s ", yytext);
+">"            printf(" %s ", yytext);
+":"            printf(" %s ", yytext);
+"&"+          printf(" %s ", yytext);
+"|"+          printf(" %s ", yytext);
+"^"          printf(" %s ", yytext);
 
 [A-Z]+ printf("%s",yytext);
 [a-z]+       {       printf("%s", yytext);}
