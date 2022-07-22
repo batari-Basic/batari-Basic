@@ -37,7 +37,6 @@ hex = 8
    endif
  endif
 
-
  ifconst font
    if font == hex
      ORG . - 48
@@ -162,10 +161,10 @@ scoretable
        .byte %01100110
        .byte %01100110
        .byte %01100110
-       .byte %00111100 
+       .byte %00111100
 
        ifnconst DPC_kernel_options
- 
+
          .byte %00000000
          .byte %00000000
          .byte %00000000
@@ -173,7 +172,7 @@ scoretable
          .byte %00000000
          .byte %00000000
          .byte %00000000
-         .byte %00000000 
+         .byte %00000000
 
        endif
 
