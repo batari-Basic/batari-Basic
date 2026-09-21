@@ -207,7 +207,30 @@ noreadpaddle
              sleep 2
              jmp continuekernel
          else
-             ifnconst playercolors 
+             ; --- ball_blank_lines: lets the ball (ENABL) fill this
+             ; per-scanline slot instead of leaving it to the stock
+             ; readpaddle/PFcolors/kernelmacro/sleep12 chain below, which
+             ; otherwise doesn't touch missile0 or the ball at all here -
+             ; use it together with a real no_blank_lines to keep missile0
+             ; usable as a normal sprite while still eliminating the
+             ; blank-line gaps no_blank_lines fixes. Requires pfcolors off
+             ; and a single solid playfield color: the ball always draws
+             ; in COLUPF (it has no color register), so its fill
+             ; pixels already match without any COLUP0/1 juggling - a
+             ; missile drawn here would show in its parent player's color
+             ; instead. Cycle-matched against this slot's stock "no other
+             ; filler" sleep12 cost via jumping to continuekernel2 instead
+             ; of continuekernel (skipping continuekernel's sleep 2),
+             ; the same technique the readpaddle sub-case above already
+             ; uses for the same reason.
+             ifconst ball_blank_lines
+                 lda ballheight ;3
+                 dcp bally ;5
+                 sbc temp4 ;3
+                 sta ENABL ;3
+                 jmp continuekernel2
+             else
+             ifnconst playercolors
                  ifconst PFcolors
                      txa
                      tay
@@ -231,6 +254,7 @@ noreadpaddle
                  sleep 4
              endif
              jmp continuekernel
+             endif
          endif
 altkernel2
          txa
